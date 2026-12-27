@@ -6,6 +6,7 @@
 # install.packages(c("shiny", "ggplot2", "quantmod", "TTR", "zoo"))
 # Open this file in RStudio and click Run App.
 
+# TASK 1: Data collection and setup (packages and Yahoo Finance data)
 library(shiny)
 library(ggplot2)
 library(quantmod)
@@ -14,7 +15,7 @@ library(TTR)
 # Validate the Yahoo Finance ticker entered by the user.
 validate_ticker <- function(symbol) {
   symbol <- toupper(trimws(symbol))
-  if (!nzchar(symbol) || !grepl("^[A-Z0-9.\\-^=]{1,15}$", symbol)) {
+  if (!nzchar(symbol) || !grepl("^[A-Z0-9.^=-]{1,15}$", symbol)) {
     stop("Invalid ticker. Enter a Yahoo Finance symbol such as AAPL or MSFT.")
   }
   symbol
@@ -76,15 +77,16 @@ fetch_yahoo_stock_data <- function(symbol, start_date, end_date,
        start_date = start_date, end_date = end_date)
 }
 
+# TASK 2: Visualizing stock data (time frames, widgets and chart types)
 # Convert daily OHLC observations to the selected timeframe.
 aggregate_timeframe <- function(ohlc, timeframe) {
   result <- switch(
     timeframe,
     Daily = ohlc,
-    Weekly = quantmod::to.weekly(
-      ohlc, indexAt = "lastof", drop.time = TRUE, name = "OHLC"
+    Weekly = xts::to.weekly(
+      ohlc, indexAt = "endof", drop.time = TRUE, name = "OHLC"
     ),
-    Monthly = quantmod::to.monthly(
+    Monthly = xts::to.monthly(
       ohlc, indexAt = "lastof", drop.time = TRUE, name = "OHLC"
     ),
     stop("Unsupported timeframe.")
@@ -95,6 +97,9 @@ aggregate_timeframe <- function(ohlc, timeframe) {
   result
 }
 
+# TASKS 3 and 4: Indicator values and trading rules.
+# Buy when the short SMA crosses above the long SMA, Sell when it crosses
+# below, otherwise Hold.
 # Calculate SMA, RSI, MACD and genuine crossover signals.
 compute_indicators_and_signals <- function(ohlc, short_n, long_n,
                                            start_date, end_date) {
@@ -299,6 +304,8 @@ server <- function(input, output, session) {
         scale_fill_manual(values = c(Up = "#2ca02c", Down = "#d62728"))
     }
 
+    # TASK 3: Overlay moving averages (switched on/off by checkbox).
+    # RSI and MACD are drawn in their own panels below the price chart.
     if (isTRUE(input$show_ma)) {
       p <- p +
         geom_line(
@@ -318,6 +325,7 @@ server <- function(input, output, session) {
         )
     }
 
+    # TASK 4: Annotate Buy, Sell and Hold signals on the chart.
     events <- df[df$Signal %in% c("Buy", "Sell"), , drop = FALSE]
     if (nrow(events) > 0) {
       p <- p +
